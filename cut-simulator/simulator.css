@@ -1,0 +1,125 @@
+/* Match the Conic Sweep article without changing the drawing surface. */
+body {
+  --ink: #253139;
+  --line: #d5d5d5;
+  --muted: #525d62;
+  --link: #275579;
+  color: var(--ink);
+  min-height: 100vh;
+  background: linear-gradient(#fff 0 65%, #f6f6f6);
+  font-family: Arial, sans-serif;
+}
+.masthead { background: white; border-bottom: 1px solid var(--line); }
+.masthead-inner, .source-note, #source-credit {
+  box-sizing: border-box;
+  width: min(837px, 100% - 24px);
+  margin-inline: auto;
+}
+.masthead-inner, .masthead nav { display: flex; align-items: center; flex-wrap: wrap; }
+.masthead-inner { min-height: 76px; justify-content: space-between; gap: 8px 18px; padding: 12px 0; }
+.masthead h1 {
+  font: 400 clamp(2rem, 3vw, 2.45rem)/1.18 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+  margin: 0;
+}
+.masthead nav { gap: 20px; }
+.masthead nav a { color: var(--muted); font-size: 14px; text-decoration: none; }
+.masthead a:hover, .source-note a:hover, #currentLinkWrap a:hover { text-decoration: underline; color: #152f46; }
+.source-note, #currentLinkWrap { font-size: 15px; line-height: 1.52; }
+.source-note a, #currentLinkWrap a { color: var(--link); text-underline-offset: 3px; }
+.source-note {
+  position: relative;
+  margin-top: 16px;
+  padding: 12px 48px 12px 17px;
+  background: #f2f2f2;
+  border-left: 3px solid #788995;
+  border-radius: 3px;
+}
+.source-note p { margin: 0 0 3px; }
+.source-note button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--muted);
+  font: 24px/1 Arial,sans-serif;
+  border: none;
+  cursor: pointer;
+}
+.source-note button:hover { background: #e3e5e6; }
+@media (prefers-reduced-motion: no-preference) {
+  .source-note { animation: notice-in .24s ease-out; }
+  @keyframes notice-in { from { transform: translateY(-6px); opacity: .3; } }
+}
+#pageShell { padding-top: 16px; }
+#screen { border: 1px solid #40484d; border-radius: 5px; }
+#viewerSide #downloadPngBtn, #gifActionRow button {
+  background: #253139;
+  font: 14px/1.4 Arial,sans-serif;
+  padding: 8px 14px;
+  border-radius: 4px;
+  flex: none;
+}
+#viewerSide #downloadPngBtn:hover, #gifActionRow button:hover { background: #394d5a; }
+#gifControls { background: #253139 !important; color: white; }
+#source-credit {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+@media (max-width: 550px) {
+  .masthead-inner { padding: 12px 4px; }
+  .source-note { padding: 12px 40px 12px 12px; font-size: 14px; }
+  #gifActionRow #generateGifBtn, #gifActionRow #closeGifViewerBtn { flex-basis: auto; }
+}
+
+/* Give the fixed-size controls room when the canvas scales down. */
+@media (max-width: 860px) {
+  #viewerCanvasWrap { padding-bottom: 78px; background: #000; border-radius: 5px; }
+  #viewerOverlay #cutThicknessWrap, #viewerOverlay #addMainCutBtn {
+    top: calc(100% - 40px) !important;
+    left: 7px !important;
+  }
+  #viewerOverlay #cutThicknessWrap input[type=range] { width: clamp(55px, 17vw, 132px) !important; }
+  #viewerOverlay #addMainCutBtn { left: auto !important; right: 7px; padding: 6px 8px !important; }
+  #viewerOverlay #invertBar { right: 8px !important; left: auto !important; top: calc(100% - 76px) !important; }
+}
+@media (max-width: 460px) {
+  #viewerOverlay #resetCameraBtn { padding: 4px !important; font-size: 11px !important; }
+  #resetCameraBtn + button, #resetCameraBtn + button + button { top: 40px !important; }
+  #resetCameraBtn + button + button + button, #resetCameraBtn + button + button + button + button { top: 76px !important; }
+  #resetCameraBtn + button, #resetCameraBtn + button + button + button { left: auto !important; right: 42px; }
+}
+@media (max-width: 343px) {
+  #screen { max-width: 100%; height: auto !important; }
+}
+
+@media (max-width: 400px) {
+  #viewerOverlay > [data-row]:not(button) { translate: 0 -5px; }
+}
+
+#undoHighlight {
+  position: absolute;
+  z-index: 45;
+  bottom: 132px;
+  left: 2.7%;
+  padding: 5px 11px;
+  border: 1px solid #8e9ba5;
+  border-radius: 5px;
+  background: #253139;
+  color: white;
+  font: 13px/16px Arial, sans-serif;
+  cursor: pointer;
+}
+#undoHighlight:disabled { background: #181818; color: #888; border-color: #444; cursor: default; }
+#undoHighlight:hover:enabled { background: #405466; }
+@media (max-width: 860px) {
+  #undoHighlight { bottom: 48px; left: 7px; min-height: 32px; }
+}
+@media (min-width: 861px) {
+  #viewerOverlay #cutThicknessWrap { translate: 0 -5px; }
+}

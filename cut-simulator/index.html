@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cut Simulator | Preston Alden</title>
+  <link rel="stylesheet" type="text/css" href="./Sphere_files/jaap.css">
+  <link rel="stylesheet" href="./simulator.css">
+  <link rel="icon" href="../favicon-round.svg" type="image/svg+xml">
+  <style type="text/css">
+    #screen {
+      -webkit-tap-highlight-color: rgba(0,0,0,0);
+    }
+    #viewerOverlay {
+      pointer-events: none;
+      z-index: 40;
+    }
+    #viewerOverlay button,
+    #viewerOverlay input,
+    #viewerOverlay select,
+    #viewerOverlay textarea,
+    #viewerOverlay label,
+    #viewerOverlay a,
+    #viewerOverlay [role="button"] {
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <h1>Cut Simulator</h1>
+      <nav aria-label="Main navigation">
+        <a href="../index.html">Home</a>
+        <a href="../puzzles/conic-sweep/index.html">Conic Sweep Puzzle Sets</a>
+      </nav>
+    </div>
+  </header>
+  <aside class="source-note" aria-label="Original simulator" id="source-note">
+    <p>This simulator is a heavily modified version of <em>Sphere</em>, a tool originally developed by Jaap Scherphuis.</p>
+    <a href="https://www.jaapsch.net/puzzles/sphere.htm" target="_blank" rel="noopener">View the original <em>Sphere</em> simulator <span aria-hidden="true">↗</span></a>
+    <button type="button" aria-label="Dismiss attribution notice">×</button>
+  </aside>
+  <script>
+    (() => {
+      const note = document.getElementById('source-note');
+      note.querySelector('button').addEventListener('click', () => {
+        note.hidden = true;
+        document.getElementById('screen').focus({ preventScroll: true });
+      });
+      window.addEventListener('pageshow', () => { note.hidden = false; });
+    })();
+  </script>
+
+  <main id="pageShell">
+    <div id="screendiv">
+      <div id="viewerRow">
+        <div id="viewerCanvasWrap">
+          <canvas id="screen" tabindex="0"></canvas>
+          <button id="undoHighlight" type="button" disabled>Undo Highlight</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewerSide">
+      <button id="downloadPngBtn" type="button" title="Download a transparent PNG of the current shape">
+        Download PNG
+      </button>
+      <div id="gifActionRow">
+        <button id="generateGifBtn" type="button" title="Generate a GIF of the current shape rotating">
+          Generate GIF
+        </button>
+        <button id="closeGifViewerBtn" type="button" title="Close the GIF preview" style="display: none;">
+          Close Viewer
+        </button>
+      </div>
+
+      <div id="gifSection" style="display: none; margin-top: 10px; width: 520px; max-width: 520px;">
+        <h3 style="margin: 0 0 10px 0; color: #000;">GIF Preview</h3>
+        <div id="gifPreview" style="border: 2px solid #555; border-radius: 6px; padding: 10px; background: rgba(0,0,0,0.3); margin-bottom: 10px;">
+          <img id="gifImage" style="max-width: 100%; display: block; border-radius: 4px;" />
+          <button id="downloadRenderedGifBtn" type="button" style="margin-top: 10px; background: #222; color: #fafafa; border: 1px solid #555; border-radius: 4px; padding: 6px 12px; cursor: pointer;">
+            Download GIF
+          </button>
+        </div>
+
+        <div id="gifControls" style="border: 2px solid #555; border-radius: 6px; padding: 10px; background: rgba(0,0,0,0.3);">
+          <div style="margin-bottom: 8px;">
+            <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">GIF file name:</label>
+            <input id="gifFileNameInput" type="text" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+          </div>
+          <div style="margin-bottom: 8px;">
+            <label style="color: #fafafa; display: flex; align-items: center; gap: 8px; font-size: 12px;">
+              <input id="gifSweepOverRangeInput" type="checkbox" />
+              <span>Sweep over range</span>
+            </label>
+          </div>
+
+          <div id="gifSweepControls" style="display: none; margin-bottom: 8px; border: 1px solid #555; border-radius: 6px; padding: 8px; background: rgba(255,255,255,0.03);">
+            <div style="margin-bottom: 8px;">
+              <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">Sweep Start (cone angle °):</label>
+              <input id="gifSweepStartInput" type="number" min="0" max="90" step="0.1" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+            </div>
+
+            <div style="margin-bottom: 8px;">
+              <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">Sweep End (cone angle °):</label>
+              <input id="gifSweepEndInput" type="number" min="0" max="90" step="0.1" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+            </div>
+
+            <div>
+              <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">Sweep Speed (degrees/sec):</label>
+              <input id="gifSweepSpeedInput" type="number" min="0" max="360" step="1" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+              <div id="gifRecommendedSweepSpeedText" style="margin-top: 6px; color: #fafafa; font-size: 12px;">Recommended Speed: 40 * c</div>
+            </div>
+          </div>
+          <h4 style="margin: 0 0 10px 0; color: #fafafa;">GIF Settings</h4>
+
+          <div style="margin-bottom: 8px;">
+            <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">Dimensions (scale):</label>
+            <input id="gifScaleInput" type="number" min="0.1" max="2" step="0.1" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+          </div>
+
+          <div style="margin-bottom: 8px;">
+            <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">Rotation Distance (degrees):</label>
+            <input id="gifRotationDistanceInput" type="number" min="30" max="1080" step="30" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+          </div>
+
+          <div style="margin-bottom: 8px;">
+            <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">Rotation Speed (degrees/second):</label>
+            <input id="gifRotationSpeedInput" type="number" min="0" max="360" step="30" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+          </div>
+
+          <div style="margin-bottom: 8px;">
+            <label style="color: #fafafa; display: block; margin-bottom: 4px; font-size: 12px;">Frame Rate (fps):</label>
+            <input id="gifFrameRateInput" type="number" min="5" max="60" step="5" style="width: 100%; padding: 4px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fafafa; box-sizing: border-box;" />
+            <div id="gifFrameCountText" style="color: #fafafa; margin-top: 4px; font-size: 12px;">Frames: 0 | Estimated size: 0 KB</div>
+          </div>
+
+          <button id="resetGifDefaultsBtn" type="button" style="background: #444; color: #fafafa; border: 1px solid #555; border-radius: 4px; padding: 6px 12px; cursor: pointer; margin-top: 10px; width: 100%; box-sizing: border-box;">
+            Reset to Defaults
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="currentLinkWrap">
+      <a id="currentlink" href="./index.html">Link to this configuration</a>
+      <footer id="source-credit">
+        Adapted from <a href="https://www.jaapsch.net/puzzles/sphere.htm" target="_blank" rel="noopener">Sphere</a> by Jaap Scherphuis.
+      </footer>
+    </div>
+  </main>
+
+  <script src="./Sphere_files/highlights.js"></script>
+  <script src="./Sphere_files/surfaces.js"></script>
+  <script src="./Sphere_files/sphere_export.js?v=23" type="text/javascript"></script>
+  <script src="./Sphere_files/gif.js" type="text/javascript"></script>
+  <script src="./Sphere_files/gif.worker-source.js" type="text/javascript"></script>
+<script>
+    document.getElementById('downloadPngBtn').addEventListener('click', function() {
+      var canvas = document.getElementById('screen');
+      var srcSize = Math.round(typeof sphereSize !== 'undefined' ? sphereSize : Math.min(canvas.width, canvas.height));
+      var srcX = Math.round(typeof sphereOffsetX !== 'undefined' ? sphereOffsetX - srcSize / 2 : (canvas.width - srcSize) / 2);
+      var tempCanvas = document.createElement('canvas');
+      tempCanvas.width = srcSize;
+      tempCanvas.height = srcSize;
+      var tempCtx = tempCanvas.getContext('2d');
+
+      tempCtx.fillStyle = '#000';
+      tempCtx.fillRect(0, 0, srcSize, srcSize);
+      tempCtx.drawImage(canvas, srcX, 0, srcSize, srcSize, 0, 0, srcSize, srcSize);
+
+      var dataURL = tempCanvas.toDataURL('image/png');
+      var link = document.createElement('a');
+      link.href = dataURL;
+      link.download = solidView ? surfaceNames[sym[0]] + '.png' : 'sphere.png';
+      link.click();
+    });
+
+    document.getElementById('generateGifBtn').addEventListener('click', function() {
+      generateGif();
+    });
+
+    var gifSettings = {
+  scale: 1.0,
+  rotationDistance: 360,
+  rotationSpeed: 180,
+  frameRate: 30,
+  sweepOverRange: false,
+  sweepStart: 25,
+  sweepEnd: 65,
+  sweepSpeed: 45
+};
+    var lastAutoGifFileName = '';
+
+    var currentGifRenderId = 0;
+    var currentGifInstance = null;
+    var gifRenderDebounceTimer = null;
+
+    var viewerControlOffsets = new WeakMap();
+    var viewerControlBaselineCaptured = false;
+    var viewerControlPinRaf = 0;
+    var viewerControlPinFramesRemaining = 0;
+    var viewerOverlayObserver = null;
+    var viewerCanvasResizeObserver = null;
+
+    loadGifSettings();
+    initializeGifControls();
+    syncGifControlsFromSettings();
+    updateGifFrameCountText();
+
+    window.addEventListener('load', function() {
+      refreshViewerLayout();
+      setTimeout(refreshViewerLayout, 0);
+      setTimeout(refreshViewerLayout, 100);
+    });
+
+    function loadGifSettings() {
+      try {
+        var saved = localStorage.getItem('sphereGifSettings');
+        if (saved) {
+          var parsed = JSON.parse(saved);
+          gifSettings = Object.assign(gifSettings, parsed);
+        }
+      } catch (e) {
+        console.log('Could not load GIF settings:', e);
+      }
+    }
+
+    function saveGifSettings() {
+      try {
+        localStorage.setItem('sphereGifSettings', JSON.stringify(gifSettings));
+      } catch (e) {
+        console.log('Could not save GIF settings:', e);
+      }
+    }
+
+    function syncSweepUiVisibility() {
+  var wrap = document.getElementById('gifSweepControls');
+  if (!wrap) return;
+  wrap.style.display = gifSettings.sweepOverRange ? 'block' : 'none';
+}
+
+    function formatRecommendedSweepSpeed(value) {
+  if (!isFinite(value)) return '0';
+  var rounded = Math.round(value * 10000) / 10000;
+  if (Math.abs(rounded - Math.round(rounded)) < 0.0000001) {
+    return String(Math.round(rounded));
+  }
+  return rounded.toFixed(4).replace(/\.?0+$/, '');
+}
+
+    function getRecommendedSweepSpeed() {
+  var rotationDistance = parseFloat(gifSettings.rotationDistance);
+  var rotationSpeed = parseFloat(gifSettings.rotationSpeed);
+  var sweepStart = parseFloat(gifSettings.sweepStart);
+  var sweepEnd = parseFloat(gifSettings.sweepEnd);
+
+  var recommended = 0;
+  if (isFinite(rotationDistance) && rotationDistance !== 0 && isFinite(rotationSpeed) && isFinite(sweepStart) && isFinite(sweepEnd)) {
+    recommended = (sweepEnd - sweepStart) * 2 * rotationSpeed / rotationDistance;
+  }
+
+  return recommended;
+}
+
+function setSweepSpeedToRecommended() {
+  var recommended = getRecommendedSweepSpeed();
+  gifSettings.sweepSpeed = recommended;
+  setInputValueIfPresent('gifSweepSpeedInput', formatRecommendedSweepSpeed(recommended));
+}
+
+function updateRecommendedSweepSpeedText() {
+  var textEl = document.getElementById('gifRecommendedSweepSpeedText');
+  if (!textEl) return;
+
+  var recommended = getRecommendedSweepSpeed();
+  textEl.textContent = 'Recommended Speed: ' + formatRecommendedSweepSpeed(recommended) + ' * c';
+}
+
+function updateGifFrameCountText() {
+  var textEl = document.getElementById('gifFrameCountText');
+  if (!textEl) return;
+
+  var rotationDistance = parseFloat(gifSettings.rotationDistance);
+  var rotationSpeed = parseFloat(gifSettings.rotationSpeed);
+  var frameRate = parseFloat(gifSettings.frameRate);
+  var sweepStart = parseFloat(gifSettings.sweepStart);
+  var sweepEnd = parseFloat(gifSettings.sweepEnd);
+  var sweepSpeed = parseFloat(gifSettings.sweepSpeed);
+  var scale = parseFloat(gifSettings.scale);
+
+  var sweepMode = !!gifSettings.sweepOverRange;
+  var hasRotation = isFinite(rotationDistance) && isFinite(rotationSpeed) && rotationDistance > 0 && rotationSpeed > 0;
+  var hasSweepMotion = sweepMode && isFinite(sweepStart) && isFinite(sweepEnd) && isFinite(sweepSpeed) && sweepStart !== sweepEnd && sweepSpeed > 0;
+
+  var durationFromRotation = hasRotation ? (rotationDistance / rotationSpeed) : 0;
+  var durationFromSweep = hasSweepMotion ? ((Math.abs(sweepEnd - sweepStart) * 2) / sweepSpeed) : 0;
+  var duration = Math.max(durationFromRotation, durationFromSweep);
+
+  function formatEstimatedSize(bytes) {
+    if (!(bytes > 0)) return '0 KB';
+    if (bytes >= 1024 * 1024) {
+      return (Math.round((bytes / (1024 * 1024)) * 10) / 10) + ' MB';
+    }
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+
+  if (!(isFinite(frameRate) && frameRate > 0) || !(duration > 0)) {
+    textEl.textContent = 'Frames: 0 | Estimated size: 0 KB';
+    return;
+  }
+
+  var frameCount = Math.max(1, Math.round(duration * frameRate));
+
+  var numericScale = isFinite(scale) && scale > 0 ? scale : 1;
+  var estimatedPixelsPerSide = Math.max(1, Math.round(400 * numericScale));
+  var estimatedPixels = estimatedPixelsPerSide * estimatedPixelsPerSide * frameCount;
+
+  var motionFactor = sweepMode ? 0.42 : 0.32;
+  var estimatedBytes = estimatedPixels * motionFactor;
+
+  textEl.textContent = 'Frames: ' + frameCount + ' | Estimated size: ' + formatEstimatedSize(estimatedBytes);
+}
+
+function setInputValueIfPresent(id, value) {
+  var el = document.getElementById(id);
+  if (el) {
+    el.value = value;
+  }
+}
+
+function sanitizeGifFileNamePart(value) {
+  var text = String(value == null ? '' : value).trim().toLowerCase();
+  text = text.replace(/[^a-z0-9._-]+/g, '_');
+  text = text.replace(/_+/g, '_');
+  text = text.replace(/^_+|_+$/g, '');
+  return text || 'sphere';
+}
+
+function formatConeAngleForGifFileName(angle) {
+  var num = parseFloat(angle);
+  if (!isFinite(num)) num = 0;
+  num = Math.max(0, Math.min(90, num));
+  var rounded = Math.round(num * 10) / 10;
+  var text = (Math.abs(rounded - Math.round(rounded)) < 0.0000001) ? String(Math.round(rounded)) : rounded.toFixed(1).replace(/\.0$/, '');
+  return text.replace('.', 'p');
+}
+
+function getGifPrimaryRowIndex() {
+  if (typeof getSweepTargetRow === 'function' && gifSettings.sweepOverRange) {
+    var sweepRow = getSweepTargetRow();
+    if (sweepRow >= 0) return sweepRow;
+  }
+
+  if (typeof div !== 'undefined' && Array.isArray(div)) {
+    for (var i = 0; i < div.length; i++) {
+      if (div[i] < barlength) return i;
+    }
+    if (div.length > 0) return 0;
+  }
+
+  return 0;
+}
+
+function getGifShapeNameForFileName(rowIndex) {
+  if (typeof sym === 'undefined' || !Array.isArray(sym) || rowIndex < 0 || rowIndex >= sym.length) {
+    return 'sphere';
+  }
+
+  if (typeof isCustomSymIndex === 'function' && isCustomSymIndex(sym[rowIndex])) {
+    return 'custom';
+  }
+
+  return (surfaceNames[sym[rowIndex]] || 'sphere').toLowerCase();
+}
+
+function getGifConeAngleForFileName(rowIndex) {
+  if (gifSettings && gifSettings.sweepOverRange) {
+    var sweepEnd = parseFloat(gifSettings.sweepEnd);
+    if (!isFinite(sweepEnd)) sweepEnd = 0;
+    return Math.max(0, Math.min(90, sweepEnd));
+  }
+
+  if (typeof div === 'undefined' || !Array.isArray(div) || rowIndex < 0 || rowIndex >= div.length || typeof barlength === 'undefined' || !barlength) {
+    return 0;
+  }
+
+  var ratio = Math.max(0, Math.min(1, div[rowIndex] / barlength));
+  return Math.acos(ratio) * 180 / Math.PI;
+}
+
+function getAutoGifFileName() {
+  var rowIndex = getGifPrimaryRowIndex();
+  var shapeName = sanitizeGifFileNamePart(getGifShapeNameForFileName(rowIndex));
+  var coneAngle = formatConeAngleForGifFileName(getGifConeAngleForFileName(rowIndex));
+  var suffix = gifSettings.sweepOverRange ? '_sweep' : '';
+  return shapeName + '_' + coneAngle + suffix;
+}
+
+function syncGifFilenameInput(force) {
+  var input = document.getElementById('gifFileNameInput');
+  if (!input) return;
+
+  var nextName = getAutoGifFileName();
+  var currentValue = String(input.value || '').trim();
+  if (force || !currentValue || currentValue === lastAutoGifFileName || input.dataset.userEdited !== 'true') {
+    input.value = nextName;
+    input.dataset.userEdited = 'false';
+  }
+  lastAutoGifFileName = nextName;
+}
+
+function getGifDownloadFileName() {
+  var input = document.getElementById('gifFileNameInput');
+  var value = input ? String(input.value || '').trim() : '';
+  if (!value) {
+    value = getAutoGifFileName();
+    if (input) {
+      input.value = value;
+      input.dataset.userEdited = 'false';
+    }
+  }
+  return sanitizeGifFileNamePart(value);
+}
+
+window.syncGifFilenameInput = syncGifFilenameInput;
+
+function alertZeroSpeedConflict() {
+  alert('Rotation Speed and Sweep Speed cannot both be 0 at the same time.');
+}
+
+function applyGifSpeedChange(kind, proposedValue, options) {
+  options = options || {};
+
+  var previousRotationSpeed = gifSettings.rotationSpeed;
+  var previousSweepSpeed = gifSettings.sweepSpeed;
+  var nextRotationSpeed = previousRotationSpeed;
+  var nextSweepSpeed = previousSweepSpeed;
+
+  if (kind === 'rotation') {
+    nextRotationSpeed = proposedValue;
+  } else if (kind === 'sweep') {
+    nextSweepSpeed = proposedValue;
+  }
+
+  if (nextRotationSpeed === 0 && nextSweepSpeed === 0) {
+    if (kind === 'rotation') {
+      setInputValueIfPresent('gifRotationSpeedInput', previousRotationSpeed);
+    } else if (kind === 'sweep') {
+      setInputValueIfPresent('gifSweepSpeedInput', previousSweepSpeed);
+    }
+    alertZeroSpeedConflict();
+    return false;
+  }
+
+  gifSettings.rotationSpeed = nextRotationSpeed;
+  gifSettings.sweepSpeed = nextSweepSpeed;
+  saveGifSettings();
+  updateRecommendedSweepSpeedText();
+  updateGifFrameCountText();
+  if (options.generate !== false) {
+    scheduleGenerateGif();
+  }
+  return true;
+}
+
+function attachCommittedInput(inputId, commitHandler) {
+  var input = document.getElementById(inputId);
+  if (!input) return;
+
+  function rememberCommittedValue() {
+    input.dataset.committedValue = String(input.value);
+  }
+
+  function commitFromInput() {
+    var previousValue = input.dataset.committedValue;
+    var currentValue = String(input.value);
+
+    if (currentValue === previousValue) {
+      return true;
+    }
+
+    var accepted = commitHandler.call(input);
+    if (accepted === false) {
+      if (previousValue != null) {
+        input.value = previousValue;
+      }
+      return false;
+    }
+
+    rememberCommittedValue();
+    return true;
+  }
+
+  input.addEventListener('focus', function() {
+    if (typeof input.dataset.committedValue === 'undefined') {
+      rememberCommittedValue();
+    }
+  });
+
+  input.addEventListener('keydown', function(ev) {
+    if (!ev || ev.key !== 'Enter') return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (commitFromInput()) {
+      input.blur();
+    }
+  });
+
+  input.addEventListener('blur', function() {
+    commitFromInput();
+  });
+
+  rememberCommittedValue();
+}
+
+    function syncGifControlsFromSettings() {
+  document.getElementById('gifScaleInput').value = gifSettings.scale;
+  document.getElementById('gifRotationDistanceInput').value = gifSettings.rotationDistance;
+  document.getElementById('gifRotationSpeedInput').value = gifSettings.rotationSpeed;
+  document.getElementById('gifFrameRateInput').value = gifSettings.frameRate;
+
+  document.getElementById('gifSweepOverRangeInput').checked = !!gifSettings.sweepOverRange;
+  document.getElementById('gifSweepStartInput').value = gifSettings.sweepStart;
+  document.getElementById('gifSweepEndInput').value = gifSettings.sweepEnd;
+  document.getElementById('gifSweepSpeedInput').value = gifSettings.sweepSpeed;
+
+  syncSweepUiVisibility();
+  updateRecommendedSweepSpeedText();
+  updateGifFrameCountText();
+  syncGifFilenameInput(true);
+}
+
+    function scheduleGenerateGif() {
+      if (gifRenderDebounceTimer) {
+        clearTimeout(gifRenderDebounceTimer);
+      }
+
+      gifRenderDebounceTimer = setTimeout(function() {
+        gifRenderDebounceTimer = null;
+        generateGif();
+      }, 180);
+    }
+    function hideGifViewer() {
+  var section = document.getElementById('gifSection');
+  var closeBtn = document.getElementById('closeGifViewerBtn');
+  var img = document.getElementById('gifImage');
+
+  if (img._objectUrl) {
+    URL.revokeObjectURL(img._objectUrl);
+    img._objectUrl = null;
+  }
+
+  img.removeAttribute('src');
+  img._blob = null;
+
+  section.style.display = 'none';
+  closeBtn.style.display = 'none';
+
+  refreshViewerLayout();
+}
+
+    function initializeGifControls() {
+  syncGifControlsFromSettings();
+
+      document.getElementById('gifFileNameInput').addEventListener('input', function() {
+        this.dataset.userEdited = String(String(this.value || '').trim().length > 0);
+      });
+
+      attachCommittedInput('gifScaleInput', function() {
+        var v = parseFloat(this.value);
+        if (isNaN(v)) v = 1.0;
+        gifSettings.scale = Math.max(0.1, Math.min(2, v));
+        this.value = gifSettings.scale;
+        saveGifSettings();
+        updateGifFrameCountText();
+        scheduleGenerateGif();
+        return true;
+      });
+
+      attachCommittedInput('gifRotationDistanceInput', function() {
+        var v = parseInt(this.value, 10);
+        if (isNaN(v)) v = 360;
+        gifSettings.rotationDistance = Math.max(30, Math.min(1080, v));
+        this.value = gifSettings.rotationDistance;
+        updateRecommendedSweepSpeedText();
+        saveGifSettings();
+        updateGifFrameCountText();
+        syncGifFilenameInput();
+        scheduleGenerateGif();
+        return true;
+      });
+
+      attachCommittedInput('gifRotationSpeedInput', function() {
+        var v = parseFloat(this.value);
+        if (isNaN(v)) v = 180;
+        v = Math.max(0, Math.min(360, v));
+        if (!applyGifSpeedChange('rotation', v)) {
+          return false;
+        }
+        this.value = gifSettings.rotationSpeed;
+        return true;
+      });
+
+      attachCommittedInput('gifFrameRateInput', function() {
+        var v = parseInt(this.value, 10);
+        if (isNaN(v)) v = 30;
+        gifSettings.frameRate = Math.max(5, Math.min(60, v));
+        this.value = gifSettings.frameRate;
+        saveGifSettings();
+        updateGifFrameCountText();
+        scheduleGenerateGif();
+        return true;
+      });
+      document.getElementById('gifSweepOverRangeInput').addEventListener('change', function() {
+  gifSettings.sweepOverRange = !!this.checked;
+  syncSweepUiVisibility();
+  saveGifSettings();
+  updateGifFrameCountText();
+  syncGifFilenameInput();
+  scheduleGenerateGif();
+});
+
+attachCommittedInput('gifSweepStartInput', function() {
+  var v = parseFloat(this.value);
+  if (isNaN(v)) v = 25;
+  gifSettings.sweepStart = Math.max(0, Math.min(90, v));
+  this.value = gifSettings.sweepStart;
+  updateRecommendedSweepSpeedText();
+  setSweepSpeedToRecommended();
+  saveGifSettings();
+  updateGifFrameCountText();
+  syncGifFilenameInput();
+  scheduleGenerateGif();
+  return true;
+});
+
+attachCommittedInput('gifSweepEndInput', function() {
+  var v = parseFloat(this.value);
+  if (isNaN(v)) v = 65;
+  gifSettings.sweepEnd = Math.max(0, Math.min(90, v));
+  this.value = gifSettings.sweepEnd;
+  updateRecommendedSweepSpeedText();
+  setSweepSpeedToRecommended();
+  saveGifSettings();
+  updateGifFrameCountText();
+  syncGifFilenameInput();
+  scheduleGenerateGif();
+  return true;
+});
+
+attachCommittedInput('gifSweepSpeedInput', function() {
+  var v = parseFloat(this.value);
+  if (isNaN(v)) v = 45;
+  v = Math.max(0, Math.min(360, v));
+  if (!applyGifSpeedChange('sweep', v)) {
+    return false;
+  }
+  this.value = gifSettings.sweepSpeed;
+  return true;
+});
+
+      document.getElementById('resetGifDefaultsBtn').addEventListener('click', function() {
+        gifSettings = {
+  scale: 1.0,
+  rotationDistance: 360,
+  rotationSpeed: 180,
+  frameRate: 30,
+  sweepOverRange: false,
+  sweepStart: 25,
+  sweepEnd: 65,
+  sweepSpeed: 45
+};
+        saveGifSettings();
+        syncGifControlsFromSettings();
+        updateGifFrameCountText();
+        syncGifFilenameInput(true);
+        scheduleGenerateGif();
+      });
+
+      document.getElementById('downloadRenderedGifBtn').addEventListener('click', function() {
+        var img = document.getElementById('gifImage');
+        if (img._blob) {
+          var link = document.createElement('a');
+          var objectUrl = URL.createObjectURL(img._blob);
+          link.href = objectUrl;
+          link.download = getGifDownloadFileName() + '.gif';
+          link.click();
+          setTimeout(function() { URL.revokeObjectURL(objectUrl); }, 10000);
+        }
+      });
+      document.getElementById('closeGifViewerBtn').addEventListener('click', function() {
+  hideGifViewer();
+});
+    }
+
+    function rotateAroundUp(angle) {
+      eye[0][0] += angle * eye[2][0];
+      eye[0][1] += angle * eye[2][1];
+      eye[0][2] += angle * eye[2][2];
+      orthonormalizeEye();
+    }
+
+    function getViewerCanvasWrap() {
+      return document.getElementById('viewerCanvasWrap');
+    }
+
+    function getViewerOverlay() {
+      return document.getElementById('viewerOverlay');
+    }
+
+    function getCanvas() {
+      return document.getElementById('screen');
+    }
+
+    function isMainGifUiElement(el) {
+      return !!{
+        downloadPngBtn: true,
+        generateGifBtn: true,
+        downloadRenderedGifBtn: true,
+        resetGifDefaultsBtn: true,
+        gifScaleInput: true,
+        gifRotationDistanceInput: true,
+        gifRotationSpeedInput: true,
+        gifFrameRateInput: true
+      }[el.id];
+    }
+
+    function controlLooksRelevant(el) {
+      if (!el) return false;
+      if (isMainGifUiElement(el)) return false;
+
+      var txt = (el.textContent || '').trim();
+      var label = (
+        (el.getAttribute('title') || '') + ' ' +
+        (el.getAttribute('aria-label') || '') + ' ' +
+        txt
+      ).toLowerCase();
+
+      if (txt === '↑' || txt === '↓' || txt === '←' || txt === '→') return true;
+      if (txt === '▲' || txt === '▼' || txt === '◀' || txt === '▶') return true;
+      if (label.indexOf('reset camera') !== -1) return true;
+      if (label.indexOf('camera') !== -1) return true;
+      if (label.indexOf('rotate left') !== -1) return true;
+      if (label.indexOf('rotate right') !== -1) return true;
+      if (label.indexOf('rotate up') !== -1) return true;
+      if (label.indexOf('rotate down') !== -1) return true;
+      if (label.indexOf('left') !== -1) return true;
+      if (label.indexOf('right') !== -1) return true;
+      if (label.indexOf('up') !== -1) return true;
+      if (label.indexOf('down') !== -1) return true;
+
+      return false;
+    }
+
+    function getPinnedViewerControls() {
+      var overlay = getViewerOverlay();
+      var root = overlay || document;
+      var controls = Array.from(root.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"]'));
+      return controls.filter(function(el) {
+        return controlLooksRelevant(el);
+      });
+    }
+
+    function captureViewerControlOffsets() {
+      if (viewerControlBaselineCaptured) return true;
+
+      var canvas = getCanvas();
+      if (!canvas) return false;
+
+      var controls = getPinnedViewerControls();
+      if (!controls.length) return false;
+
+      var canvasRect = canvas.getBoundingClientRect();
+      if (!canvasRect.width || !canvasRect.height) return false;
+
+      controls.forEach(function(el) {
+        var rect = el.getBoundingClientRect();
+        viewerControlOffsets.set(el, {
+          left: rect.left - canvasRect.left,
+          top: rect.top - canvasRect.top
+        });
+      });
+
+      viewerControlBaselineCaptured = true;
+      return true;
+    }
+
+    function ensureOverlayPinnedToCanvasWrap() {
+      var wrap = getViewerCanvasWrap();
+      var overlay = getViewerOverlay();
+      var canvas = getCanvas();
+
+      if (!wrap || !overlay || !canvas) return false;
+
+      if (overlay.parentElement !== wrap) {
+        wrap.appendChild(overlay);
+      }
+
+      overlay.style.position = 'absolute';
+      overlay.style.left = '0px';
+      overlay.style.top = '0px';
+      overlay.style.width = canvas.offsetWidth + 'px';
+      overlay.style.height = canvas.offsetHeight + 'px';
+      overlay.style.margin = '0';
+      overlay.style.zIndex = '40';
+      overlay.style.pointerEvents = 'none';
+
+      return true;
+    }
+
+    function applyViewerControlOffsets() {
+      var overlay = getViewerOverlay();
+      if (!overlay) return false;
+
+      var controls = getPinnedViewerControls();
+      if (!controls.length) return false;
+
+      controls.forEach(function(el) {
+        var offset = viewerControlOffsets.get(el);
+        if (!offset) return;
+
+        el.style.position = 'absolute';
+        el.style.left = Math.round(offset.left) + 'px';
+        el.style.top = Math.round(offset.top) + 'px';
+        el.style.margin = '0';
+        el.style.transform = 'none';
+        el.style.pointerEvents = 'auto';
+      });
+
+      return true;
+    }
+
+    function pinViewerControlsOnce() {
+      var overlay = getViewerOverlay();
+      if (!overlay) return;
+
+      viewerControlBaselineCaptured = false;
+      captureViewerControlOffsets();
+
+      ensureOverlayPinnedToCanvasWrap();
+      applyViewerControlOffsets();
+    }
+
+    function requestViewerControlPin(frames) {
+      if (typeof frames !== 'number' || frames < 1) frames = 1;
+      viewerControlPinFramesRemaining = Math.max(viewerControlPinFramesRemaining, frames);
+
+      if (viewerControlPinRaf) return;
+
+      function step() {
+        viewerControlPinRaf = 0;
+        pinViewerControlsOnce();
+        viewerControlPinFramesRemaining -= 1;
+
+        if (viewerControlPinFramesRemaining > 0) {
+          viewerControlPinRaf = requestAnimationFrame(step);
+        }
+      }
+
+      viewerControlPinRaf = requestAnimationFrame(step);
+    }
+
+    function setupViewerPinObservers() {
+      if (viewerOverlayObserver) return;
+
+      viewerOverlayObserver = new MutationObserver(function() {
+        requestViewerControlPin(30);
+      });
+
+      viewerOverlayObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true
+      });
+
+      if ('ResizeObserver' in window) {
+        var canvas = getCanvas();
+        if (canvas) {
+          viewerCanvasResizeObserver = new ResizeObserver(function() {
+            requestViewerControlPin(30);
+          });
+          viewerCanvasResizeObserver.observe(canvas);
+        }
+      }
+    }
+
+    function refreshViewerLayout() {
+      if (typeof window.updateViewerUiPositions === 'function') {
+        window.updateViewerUiPositions();
+      }
+      if (typeof window.updateViewerButtonPositions === 'function') {
+        window.updateViewerButtonPositions();
+      }
+
+      requestViewerControlPin(45);
+    }
+function coneAngleDegToInternalJ(angleDeg) {
+  if (typeof barlength === 'undefined') return 0;
+  var clamped = Math.max(0, Math.min(90, angleDeg));
+  var d = Math.cos(clamped * Math.PI / 180);
+  var j = Math.round(d * barlength);
+  if (j < 0) j = 0;
+  if (j > barlength) j = barlength;
+  return j;
+}
+
+function getSweepTargetRow() {
+  if (typeof div === 'undefined' || !Array.isArray(div) || div.length === 0) return -1;
+
+  for (var i = 0; i < div.length; i++) {
+    if (div[i] < barlength) return i;
+  }
+
+  return 0;
+}
+
+function getSweepAngleAtTime(tSec, startDeg, endDeg, speedDegPerSec) {
+  var start = Math.max(0, Math.min(90, startDeg));
+  var end = Math.max(0, Math.min(90, endDeg));
+  var speed = Math.max(0.0001, speedDegPerSec);
+
+  var delta = end - start;
+  var absRange = Math.abs(delta);
+
+  if (absRange === 0) return start;
+
+  var direction = delta >= 0 ? 1 : -1;
+  var cycleDistance = absRange * 2;
+  var travel = (tSec * speed) % cycleDistance;
+  var reflected = travel <= absRange ? travel : (cycleDistance - travel);
+
+  return start + direction * reflected;
+}
+    function generateGif() {
+  if (gifRenderDebounceTimer) {
+    clearTimeout(gifRenderDebounceTimer);
+    gifRenderDebounceTimer = null;
+  }
+
+  var button = document.getElementById('generateGifBtn');
+  var closeBtn = document.getElementById('closeGifViewerBtn');
+closeBtn.style.display = 'none';
+  syncGifFilenameInput();
+
+  var originalText = 'Generate GIF';
+  var thisRenderId = ++currentGifRenderId;
+
+  if (currentGifInstance && typeof currentGifInstance.abort === 'function') {
+    try {
+      currentGifInstance.abort();
+    } catch (e) {
+      console.log('Could not abort previous GIF render:', e);
+    }
+    currentGifInstance = null;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Rendering GIF...';
+
+  if (typeof GIF !== 'function') {
+    alert('GIF library failed to load.');
+    button.disabled = false;
+    button.textContent = originalText;
+    return;
+  }
+
+  if (!window.GIF_WORKER_SOURCE) {
+    alert('GIF worker source failed to load.');
+    button.disabled = false;
+    button.textContent = originalText;
+    return;
+  }
+
+  var canvas = document.getElementById('screen');
+  var renderScale = parseFloat(gifSettings.scale);
+  var renderRotationDistance = parseFloat(gifSettings.rotationDistance);
+  var renderRotationSpeed = parseFloat(gifSettings.rotationSpeed);
+  var renderFrameRate = parseFloat(gifSettings.frameRate);
+  var renderSweepStart = parseFloat(gifSettings.sweepStart);
+  var renderSweepEnd = parseFloat(gifSettings.sweepEnd);
+  var renderSweepSpeed = parseFloat(gifSettings.sweepSpeed);
+
+  var baseSize = Math.round(typeof sphereSize !== 'undefined' ? sphereSize : Math.min(canvas.width, canvas.height));
+  var srcSize = Math.max(1, Math.round(baseSize * renderScale));
+  var srcX = Math.round(typeof sphereOffsetX !== 'undefined' ? sphereOffsetX - baseSize / 2 : (canvas.width - baseSize) / 2);
+
+  var frameCanvas = document.createElement('canvas');
+  frameCanvas.width = srcSize;
+  frameCanvas.height = srcSize;
+
+  var frameCtx = frameCanvas.getContext('2d');
+  frameCtx.imageSmoothingEnabled = false;
+  var gifTransparentColorHex = '#ff00ff';
+  var gifTransparentColorInt = 0xFF00FF;
+  var originalBackgroundColour = (typeof backgroundColour !== 'undefined') ? backgroundColour : null;
+
+  var originalEye = JSON.parse(JSON.stringify(eye));
+  var originalDiv = (typeof div !== 'undefined' && Array.isArray(div)) ? div.slice() : null;
+
+  var sweepMode = !!gifSettings.sweepOverRange;
+  var sweepTargetRow = sweepMode ? getSweepTargetRow() : -1;
+  if (sweepTargetRow < 0) {
+    sweepMode = false;
+  }
+
+  var hasRotation = renderRotationSpeed > 0 && renderRotationDistance > 0;
+  var hasSweepMotion = sweepMode && renderSweepSpeed > 0 && renderSweepStart !== renderSweepEnd;
+
+  if (!hasRotation && !hasSweepMotion) {
+    button.disabled = false;
+    button.textContent = originalText;
+    alert('There must be some motion to generate a GIF. Increase Rotation Speed or Sweep Speed.');
+    return;
+  }
+
+  var durationFromRotation = hasRotation ? (renderRotationDistance / renderRotationSpeed) : 0;
+  var durationFromSweep = hasSweepMotion ? ((Math.abs(renderSweepEnd - renderSweepStart) * 2) / renderSweepSpeed) : 0;
+  var duration = Math.max(durationFromRotation, durationFromSweep);
+
+  if (!(duration > 0)) {
+    duration = 1;
+  }
+
+  var frameCount = Math.max(1, Math.round(duration * renderFrameRate));
+  var delayMs = Math.max(1, Math.round(1000 / renderFrameRate));
+
+  var totalRotation = (renderRotationDistance * Math.PI) / 180;
+  var angleStep = hasRotation ? (totalRotation / frameCount) : 0;
+
+  function restoreState() {
+    eye = JSON.parse(JSON.stringify(originalEye));
+    orthonormalizeEye();
+
+    if (originalBackgroundColour !== null && typeof backgroundColour !== 'undefined') {
+      backgroundColour = originalBackgroundColour;
+    }
+
+    if (originalDiv && typeof div !== 'undefined' && Array.isArray(div)) {
+      for (var i = 0; i < originalDiv.length; i++) {
+        div[i] = originalDiv[i];
+      }
+    }
+
+    if (typeof ballImage !== 'undefined') {
+      ballImage = null;
+    }
+    if (typeof controlChange !== 'undefined') {
+      controlChange = true;
+    }
+
+    if (typeof paintAll === 'function') {
+      paintAll();
+    } else if (typeof paintBall === 'function') {
+      paintBall();
+    }
+
+    refreshViewerLayout();
+  }
+
+  function createWorkerBlobUrl() {
+    return Promise.resolve(
+      URL.createObjectURL(
+        new Blob([window.GIF_WORKER_SOURCE], { type: 'application/javascript' })
+      )
+    );
+  }
+
+  createWorkerBlobUrl().then(function(workerUrl) {
+    if (thisRenderId !== currentGifRenderId) {
+      URL.revokeObjectURL(workerUrl);
+      return;
+    }
+
+    var gif = new GIF({
+      workers: 1,
+      quality: 20,
+      workerScript: workerUrl,
+      background: gifTransparentColorHex,
+      transparent: gifTransparentColorInt
+    });
+
+    currentGifInstance = gif;
+
+    gif.on('progress', function(progress) {
+      if (thisRenderId !== currentGifRenderId) {
+        return;
+      }
+      button.textContent = 'Rendering GIF ' + Math.round(progress * 100) + '%';
+      refreshViewerLayout();
+    });
+
+    gif.on('finished', function(blob) {
+      URL.revokeObjectURL(workerUrl);
+
+      if (currentGifInstance === gif) {
+        currentGifInstance = null;
+      }
+
+      if (thisRenderId !== currentGifRenderId) {
+        return;
+      }
+
+      button.disabled = false;
+      button.textContent = originalText;
+
+      var img = document.getElementById('gifImage');
+
+      if (img._objectUrl) {
+        URL.revokeObjectURL(img._objectUrl);
+      }
+
+      var url = URL.createObjectURL(blob);
+img.src = url;
+img._objectUrl = url;
+img._blob = blob;
+
+document.getElementById('gifSection').style.display = 'block';
+document.getElementById('closeGifViewerBtn').style.display = 'inline-flex';
+refreshViewerLayout();
+});
+
+    gif.on('abort', function() {
+      URL.revokeObjectURL(workerUrl);
+
+      if (currentGifInstance === gif) {
+        currentGifInstance = null;
+      }
+
+      if (thisRenderId !== currentGifRenderId) {
+        return;
+      }
+
+      button.disabled = false;
+      button.textContent = originalText;
+    });
+
+    for (var i = 0; i < frameCount; i++) {
+      if (hasRotation) {
+        rotateAroundUp(angleStep);
+      }
+
+      if (sweepMode) {
+        var tSec = i / renderFrameRate;
+        var sweepAngle = getSweepAngleAtTime(
+          tSec,
+          renderSweepStart,
+          renderSweepEnd,
+          renderSweepSpeed
+        );
+
+        div[sweepTargetRow] = coneAngleDegToInternalJ(sweepAngle);
+      }
+
+      if (typeof backgroundColour !== 'undefined') {
+        backgroundColour = gifTransparentColorHex;
+      }
+      if (typeof ballImage !== 'undefined') {
+        ballImage = null;
+      }
+      if (typeof controlChange !== 'undefined') {
+        controlChange = true;
+      }
+
+      if (typeof paintAll === 'function') {
+        paintAll();
+      } else {
+        if (typeof paintBall === 'function') paintBall();
+        if (sweepMode && typeof paintSliders === 'function') paintSliders();
+      }
+
+      frameCtx.fillStyle = gifTransparentColorHex;
+      frameCtx.fillRect(0, 0, srcSize, srcSize);
+      frameCtx.drawImage(canvas, srcX, 0, baseSize, baseSize, 0, 0, srcSize, srcSize);
+
+      (function hardMaskGifBackground() {
+        if (solidView) return;
+        var imageData = frameCtx.getImageData(0, 0, srcSize, srcSize);
+        var data = imageData.data;
+        var cx = srcSize / 2;
+        var cy = srcSize / 2;
+        var maskRadius = srcSize * 0.45 - 1;
+        var maskRadiusSq = maskRadius * maskRadius;
+
+        for (var py = 0; py < srcSize; py++) {
+          for (var px = 0; px < srcSize; px++) {
+            var dx = (px + 0.5) - cx;
+            var dy = (py + 0.5) - cy;
+            if (dx * dx + dy * dy > maskRadiusSq) {
+              var idx = (py * srcSize + px) * 4;
+              data[idx] = 255;
+              data[idx + 1] = 0;
+              data[idx + 2] = 255;
+              data[idx + 3] = 255;
+            }
+          }
+        }
+
+        frameCtx.putImageData(imageData, 0, 0);
+      })();
+
+      gif.addFrame(frameCanvas, {
+        delay: delayMs,
+        copy: true
+      });
+    }
+
+    restoreState();
+    gif.render();
+  }).catch(function(err) {
+    console.error('GIF generation failed:', err);
+
+    if (thisRenderId !== currentGifRenderId) {
+      return;
+    }
+
+    restoreState();
+    currentGifInstance = null;
+    button.disabled = false;
+    button.textContent = originalText;
+    alert('GIF generation failed. Check the console for details.');
+  });
+}
+
+    window.addEventListener('load', function() {
+      setupViewerPinObservers();
+      requestViewerControlPin(120);
+
+      setTimeout(function() { requestViewerControlPin(120); }, 100);
+      setTimeout(function() { requestViewerControlPin(120); }, 300);
+      setTimeout(function() { requestViewerControlPin(120); }, 700);
+      setTimeout(function() { requestViewerControlPin(120); }, 1200);
+    });
+
+    window.addEventListener('resize', function() {
+      refreshViewerLayout();
+    });
+  </script>
+</body>
